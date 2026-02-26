@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome{% endblock %}
+
+{% block body %}
+  <div class="text-center">
+    <div class="card card-presentation mx-auto p-4" style="max-width:480px;">
+      <h2 class="mb-2">Welcome, <strong>{{ username }}</strong>! 👋</h2>
+      <p class="text-muted mb-4">Start a conversation by entering the other person's username below:</p>
+      <form action="{{ url_for('chat') }}" method="get" class="d-flex justify-content-center">
+        <input type="text" name="partner" class="form-control w-50 me-2" placeholder="Partner username" required>
+        <button type="submit" class="btn btn-success">Chat</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

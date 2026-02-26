@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Login{% endblock %}
+
+{% block body %}
+  <div class="row justify-content-center mt-5">
+    <div class="col-md-4">
+      <div class="card card-presentation shadow-lg">
+        <div class="card-body">
+          <div style="text-align:center; margin-bottom:24px;">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="24" height="24" rx="6" fill="var(--brand)"/>
+              <path d="M6 8h12v2H6zM6 12h8v2H6z" fill="white"/>
+            </svg>
+          </div>
+          <h4 class="card-title mb-1 text-center">Welcome to ChatApp</h4>
+          <p class="text-center text-muted small mb-4">Enterprise-grade secure messaging</p>
+          <form method="post">
+            <div class="mb-3">
+              <label for="username" class="form-label">Username</label>
+              <input type="text" class="form-control" id="username" name="username" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Enter</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

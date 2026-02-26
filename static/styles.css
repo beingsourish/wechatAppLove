@@ -1,0 +1,141 @@
+/* Custom chat styles */
+
+/* full-page background with overlay (place nyc.jpeg in static folder) */
+body {
+  background: url('/static/nyc.jpeg') no-repeat center center fixed;
+  background-size: cover;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  position: relative;
+}
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.35);
+  pointer-events: none;
+}
+
+.bg-app {
+  background: linear-gradient(180deg,#f6f8fb, #eef3fa);
+}
+
+/* light frosted cards for presentation */
+.card-presentation {
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(4px);
+  border: none;
+  border-radius: 12px;
+}
+
+/* brand colors (professional light blue) */
+:root {
+  --brand: #1E88E5;
+  --brand-dark: #1565C0;
+  --brand-light: #E3F2FD;
+}
+
+/* Typography & app shell */
+html, body { height: 100%; }
+body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+.container.my-4 { max-width: 1100px; }
+
+/* polished card / panel */
+.panel {
+  background: rgba(255,255,255,0.92);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(16,24,40,0.08);
+  padding: 18px;
+}
+
+/* message animation */
+.message-fade {
+  animation: fadeInUp 220ms ease both;
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Chat container uses Flexbox to stack messages vertically */
+#messages { background: #f7f7f7; border-radius: 12px; padding: 16px; box-shadow: 0 6px 18px rgba(16,24,40,0.06); border:1px solid #ddd; display:flex; flex-direction:column; gap:10px; }
+.message-row { display: flex; gap: 8px; margin: 0; align-items: flex-end; }
+.message-row.sent { justify-content: flex-end; }
+.message-row.received { justify-content: flex-start; }
+
+/* Message bubble base - also has .message class per design guidance */
+.message-bubble, .message { display: inline-block; max-width: 75%; padding: 10px 14px; font-size:14px; line-height:1.4; border-radius:18px; overflow-wrap:break-word; word-break:normal; white-space:pre-wrap; box-shadow: 0 1px 2px rgba(16,24,40,0.04); }
+/* Messenger-like blue for sent messages */
+.message.sent, .message-bubble.sent { align-self: flex-end; background: linear-gradient(135deg,var(--brand),var(--brand-dark)); color: #fff; border-radius:18px 18px 4px 18px; border:1px solid var(--brand-dark); }
+.message.received, .message-bubble.received { align-self: flex-start; background: #e5e5ea; color: #212529; border-radius:18px 18px 18px 4px; border:1px solid #ccc; }
+.message-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.message-meta small { font-size: 0.72rem; color: #6c757d; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; color: #fff; background: #6c757d; position: relative; flex-shrink: 0; }
+.avatar::after { content:''; position: absolute; bottom: 0; right: 0; width: 12px; height: 12px; background: #1E88E5; border: 2px solid #fff; border-radius: 50%; } /* online indicator */
+.input-group .btn { min-width: 86px; }
+/* Scrollbar small tweaks */
+#messages::-webkit-scrollbar { width: 8px; }
+#messages::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.08); border-radius: 8px; }
+/* read receipt and delivery status */
+.message-status { font-size: 11px; color: #999; margin-left: 4px; }
+.message-status.delivered::after { content: '✓'; }
+.message-status.read::after { content: '✓✓'; color: #0084ff; }
+
+/* message actions on hover */
+.message-row { position: relative; }
+.message-row .message-actions { opacity: 0; position: absolute; right: -40px; top: 0; display: flex; gap: 4px; transition: opacity 200ms; }
+.message-row:hover .message-actions { opacity: 1; }
+.message-actions button { background: #f0f0f0; border: none; border-radius: 4px; width: 28px; height: 28px; padding: 0; cursor: pointer; font-size: 12px; }
+.message-actions button:hover { background: #e0e0e0; }
+
+/* connection status bar */
+.connection-status { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: #dc3545; z-index: 1000; display: none; }
+.connection-status.offline { display: block; }
+.connection-status.online { background: #1E88E5; display: block; opacity: 0.7; }
+
+/* mobile responsive */
+@media (max-width: 768px) {
+  .chat-container { max-width: 100% !important; }
+  .message-bubble { max-width: 85% !important; }
+  #messages { height: 55vh !important; }
+  .message-row .message-actions { position: relative; opacity: 1; right: auto; margin-left: auto; }
+  .navbar-brand { font-size: 18px; }
+}
+
+@media (max-width: 576px) {
+  .message-bubble { max-width: 90%; }
+  #messages { height: 50vh; padding: 12px; }
+  .chat-header { padding: 8px 12px; }
+  .container.my-4 { padding: 0 12px; }
+}
+
+.chat-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(180deg,var(--brand),var(--brand-dark)); color: #fff; padding: 10px 16px; border-radius: 12px 12px 0 0; }
+.chat-partner { display: flex; align-items: center; gap: 10px; }
+.partner-name { font-weight: 600; }
+.chat-header small { color: rgba(255,255,255,0.85); }
+
+/* Override bootstrap primary blue with a modern gradient and shadow */
+.navbar.bg-primary {
+  background: linear-gradient(90deg, var(--brand-dark) 0%, var(--brand) 80%);
+  box-shadow: 0 4px 18px rgba(47, 164, 79, 0.13), 0 1.5px 0 rgba(0,0,0,0.03);
+  border-bottom: 1.5px solid #eaf7ee;
+}
+.navbar-brand span { letter-spacing: -0.3px; }
+
+/* professional empty state */
+.empty-state { text-align: center; padding: 40px 20px; color: #999; }
+.empty-state h5 { color: #666; margin-bottom: 8px; }
+.btn-primary { background-color: var(--brand); border-color: var(--brand-dark); }
+.btn-primary:hover, .btn-primary:focus { background-color: var(--brand-dark); border-color: var(--brand-dark); }
+
+/* timestamp inside meta */
+.message-meta small { color: rgba(0,0,0,0.45); font-size: 11px; margin-left:6px; }
+
+/* typing indicator */
+.typing { font-size: 13px; color: rgba(0,0,0,0.6); padding:6px; }
+.typing .dot { display:inline-block; width:6px; height:6px; background:#888; border-radius:50%; margin:0 3px; opacity:0.3; animation: blink 1s infinite; }
+.typing .dot:nth-child(2){ animation-delay: .15s }
+.typing .dot:nth-child(3){ animation-delay: .3s }
+@keyframes blink{ 50%{opacity:1} }

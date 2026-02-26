@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Chat with {{ partner }}{% endblock %}
+
+{% block body %}
+  <div class="chat-container card card-presentation p-3">
+  <div class="chat-header mb-3">
+    <div class="chat-partner">
+      <div class="avatar">{{ partner[0]|upper }}</div>
+      <div>
+        <div class="partner-name">{{ partner }}</div>
+        <small class="text-muted">You are chatting privately</small>
+      </div>
+    </div>
+    <div>
+      <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary">Back</a>
+    </div>
+  </div>
+
+  <div class="connection-status online"></div>
+  <div id="messages" class="border rounded p-3 mb-3" style="height: 400px; overflow-y: auto;"></div>
+
+  <form id="messageForm" class="input-group">
+    <textarea id="messageInput" class="form-control" rows="1" placeholder="Type a message and press Enter to send. Shift+Enter for newline." required></textarea>
+    <button class="btn btn-primary" type="submit">Send</button>
+  </form>
+  </div> <!-- chat-container -->
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const socket = io();
+  const topic = "{{ topic }}";
+  const username = "{{ username }}";
+
+  socket.on('connect', () => {
+    console.log('socket connected');
+    socket.emit('join', { topic });
+  });
+  socket.on('disconnect', () => console.warn('socket disconnected'));
+  socket.on('connect_error', (err) => console.error('socket connect error', err));
+
+  function escapeHtml(unsafe) {
+    return String(unsafe)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function makeAvatar(name) {
+    const initials = (name || '').split(' ').map(s => s[0] || '').join('').slice(0,2).toUpperCase();
+    const av = document.createElement('div');
+    av.className = 'avatar';
+    av.textContent = initials || '?';
+    // color based on name
+    const hash = Array.from(name || '').reduce((h,c)=>h + c.charCodeAt(0),0);
+    const colors = ['#6f42c1','#0d6efd','#198754','#d63384','#fd7e14','#0dcaf0'];
+    av.style.background = colors[Math.abs(hash) % colors.length];
+    return av;
+  }
+
+  function appendMessage(raw) {
+    const rawParts = raw.split(': ');
+    const sender = rawParts.length > 1 ? rawParts.shift() : '';
+    const body = rawParts.join(': ');
+
+    const row = document.createElement('div');
+    const isSelf = (sender === username);
+    row.className = 'message-row ' + (isSelf ? 'sent' : 'received');
+
+    if (!isSelf) {
+      row.appendChild(makeAvatar(sender));
+    }
+
+    const bubbleWrap = document.createElement('div');
+    bubbleWrap.className = 'd-flex flex-column';
+
+    const bubble = document.createElement('div');
+    // add both a generic `message` class and the bubble styling class
+    bubble.className = 'message message-bubble ' + (isSelf ? 'sent' : 'received');
+
+    // render text safely without innerHTML to avoid accidental markup and wrapping issues
+    const parts = body.split('\n');
+    parts.forEach((p, idx) => {
+      const span = document.createElement('span');
+      span.textContent = p; // safe insertion
+      span.style.whiteSpace = 'pre-wrap';
+      span.style.display = 'inline-block';
+      bubble.appendChild(span);
+      if (idx < parts.length - 1) bubble.appendChild(document.createElement('br'));
+    });
+
+    const meta = document.createElement('div');
+    meta.className = 'message-meta';
+    const time = document.createElement('small');
+    const now = new Date();
+    time.textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    meta.appendChild(time);
+
+    bubbleWrap.appendChild(bubble);
+    bubbleWrap.appendChild(meta);
+
+    row.appendChild(bubbleWrap);
+    // add subtle entrance animation
+    bubble.classList.add('message-fade');
+    
+    // add message actions (on desktop show on hover, on mobile always visible)
+    const actions = document.createElement('div');
+    actions.className = 'message-actions';
+    actions.innerHTML = '<button title="React">👍</button><button title="More">⋯</button>';
+    row.appendChild(actions);
+
+    const container = document.getElementById('messages');
+    container.appendChild(row);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  socket.on('message', function(data) {
+    console.log('received raw', data);
+    const msg = data && data.text ? data.text : (data || '');
+    if (msg) appendMessage(msg);
+  });
+
+  /* connection status indicator */
+  socket.on('connect', () => {
+    document.querySelector('.connection-status').classList.remove('offline');
+    document.querySelector('.connection-status').classList.add('online');
+  });
+  socket.on('disconnect', () => {
+    document.querySelector('.connection-status').classList.remove('online');
+    document.querySelector('.connection-status').classList.add('offline');
+  });
+
+  const inputEl = document.getElementById('messageInput');
+
+  document.getElementById('messageForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const textVal = inputEl.value.trim();
+    if (!textVal) return;
+    const text = username + ': ' + textVal;
+    console.log('sending', text);
+    socket.emit('message', { topic, text });
+    inputEl.value = '';
+  });
+
+  // Enter to send, Shift+Enter for newline
+  inputEl.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById('messageForm').requestSubmit();
+    }
+  });
+
+  // autofocus input
+  inputEl.focus();
+
+  // Auto-resize textarea as user types
+  inputEl.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+  });
+</script>
+{% endblock %}
