@@ -3,50 +3,85 @@
 {% block title %}Chat with {{ partner }}{% endblock %}
 
 {% block body %}
-  <div class="chat-container card card-presentation p-3">
-  <div class="chat-header mb-3">
-    <div class="chat-partner">
-      <div class="avatar">{{ partner[0]|upper }}</div>
-      <div>
-        <div class="partner-name">{{ partner }}</div>
-        <small class="text-muted">You are chatting privately</small>
-      </div>
+<div class="multi-chat-layout">
+  <!-- Sidebar with conversation list -->
+  <div class="chat-sidebar">
+    <div class="sidebar-header">
+      <h6 class="mb-0">Conversations</h6>
+      <button id="addChatBtn" class="btn btn-sm btn-primary" title="Start new chat">+</button>
     </div>
-    <div>
-      <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary">Back</a>
+    <div id="conversationList" class="conversation-list">
+      <!-- Will be populated dynamically -->
     </div>
   </div>
 
-  <div class="connection-status online"></div>
-  <div id="messages" class="border rounded p-3 mb-3" style="height: 400px; overflow-y: auto;"></div>
+  <!-- Main chat area -->
+  <div class="chat-main">
+    <div class="chat-container card card-presentation p-3">
+      <div class="chat-header mb-3">
+        <div class="chat-partner">
+          <div class="avatar" id="headerAvatar">{{ partner[0]|upper }}</div>
+          <div>
+            <div class="partner-name" id="headerPartnerName">{{ partner }}</div>
+            <small class="text-muted" id="headerStatus">You are chatting privately</small>
+          </div>
+        </div>
+        <div>
+          <button id="closeChatBtn" class="btn btn-sm btn-outline-danger" title="Close this conversation">✕</button>
+          <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary ms-2">Back</a>
+        </div>
+      </div>
 
-  <form id="messageForm" class="input-group">
-    <textarea id="messageInput" class="form-control" rows="1" placeholder="Type a message and press Enter to send. Shift+Enter for newline." required></textarea>
-    <button class="btn btn-primary" type="submit">Send</button>
-  </form>
-  </div> <!-- chat-container -->
+      <div class="connection-status online"></div>
+      <div id="messages" class="border rounded p-3 mb-3" style="height: 400px; overflow-y: auto;"></div>
+
+      <form id="messageForm" class="input-group">
+        <textarea id="messageInput" class="form-control" rows="1" placeholder="Type a message and press Enter to send. Shift+Enter for newline." required></textarea>
+        <button class="btn btn-primary" type="submit">Send</button>
+      </form>
+    </div> <!-- chat-container -->
+  </div>
+</div>
+
+<!-- Modal for starting new chat -->
+<div id="newChatModal" class="modal fade" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Start New Conversation</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="newPartnerInput" class="form-control" placeholder="Enter username" autocomplete="off">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="startChatBtn">Start Chat</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
   const socket = io();
-  const topic = "{{ topic }}";
   const username = "{{ username }}";
+  const initialTopic = "{{ topic }}";
+  const initialPartner = "{{ partner }}";
 
-  socket.on('connect', () => {
-    console.log('socket connected');
-    socket.emit('join', { topic });
-  });
-  socket.on('disconnect', () => console.warn('socket disconnected'));
-  socket.on('connect_error', (err) => console.error('socket connect error', err));
+  // Multi-chat state management
+  const chatState = {
+    currentTopic: initialTopic,
+    conversations: {}, // { topic: { partner, messages: [], lastMessage, timestamp } }
+    activeRooms: new Set()
+  };
 
-  function escapeHtml(unsafe) {
-    return String(unsafe)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+  function getAvatarColor(name) {
+    const hash = Array.from(name || '').reduce((h,c)=>h + c.charCodeAt(0),0);
+    const colors = ['#6f42c1','#0d6efd','#198754','#d63384','#fd7e14','#0dcaf0'];
+    return colors[Math.abs(hash) % colors.length];
   }
 
   function makeAvatar(name) {
@@ -54,14 +89,23 @@
     const av = document.createElement('div');
     av.className = 'avatar';
     av.textContent = initials || '?';
-    // color based on name
-    const hash = Array.from(name || '').reduce((h,c)=>h + c.charCodeAt(0),0);
-    const colors = ['#6f42c1','#0d6efd','#198754','#d63384','#fd7e14','#0dcaf0'];
-    av.style.background = colors[Math.abs(hash) % colors.length];
+    av.style.background = getAvatarColor(name);
     return av;
   }
 
-  function appendMessage(raw) {
+  function appendMessage(topic, raw) {
+    // Only append if viewing this topic
+    if (chatState.currentTopic !== topic) {
+      // Store message but don't render
+      if (chatState.conversations[topic]) {
+        chatState.conversations[topic].messages.push(raw);
+        chatState.conversations[topic].lastMessage = raw.split(': ').slice(1).join(': ').substring(0, 50);
+        chatState.conversations[topic].timestamp = new Date();
+        updateConversationList();
+      }
+      return;
+    }
+
     const rawParts = raw.split(': ');
     const sender = rawParts.length > 1 ? rawParts.shift() : '';
     const body = rawParts.join(': ');
@@ -78,14 +122,12 @@
     bubbleWrap.className = 'd-flex flex-column';
 
     const bubble = document.createElement('div');
-    // add both a generic `message` class and the bubble styling class
     bubble.className = 'message message-bubble ' + (isSelf ? 'sent' : 'received');
 
-    // render text safely without innerHTML to avoid accidental markup and wrapping issues
     const parts = body.split('\n');
     parts.forEach((p, idx) => {
       const span = document.createElement('span');
-      span.textContent = p; // safe insertion
+      span.textContent = p;
       span.style.whiteSpace = 'pre-wrap';
       span.style.display = 'inline-block';
       bubble.appendChild(span);
@@ -101,12 +143,9 @@
 
     bubbleWrap.appendChild(bubble);
     bubbleWrap.appendChild(meta);
-
     row.appendChild(bubbleWrap);
-    // add subtle entrance animation
     bubble.classList.add('message-fade');
     
-    // add message actions (on desktop show on hover, on mobile always visible)
     const actions = document.createElement('div');
     actions.className = 'message-actions';
     actions.innerHTML = '<button title="React">👍</button><button title="More">⋯</button>';
@@ -117,20 +156,119 @@
     container.scrollTop = container.scrollHeight;
   }
 
-  socket.on('message', function(data) {
-    console.log('received raw', data);
-    const msg = data && data.text ? data.text : (data || '');
-    if (msg) appendMessage(msg);
-  });
+  function switchConversation(topic) {
+    chatState.currentTopic = topic;
+    const conv = chatState.conversations[topic];
+    
+    // Update header
+    document.getElementById('headerAvatar').textContent = conv.partner[0].toUpperCase();
+    document.getElementById('headerAvatar').style.background = getAvatarColor(conv.partner);
+    document.getElementById('headerPartnerName').textContent = conv.partner;
+    
+    // Clear and reload messages
+    document.getElementById('messages').innerHTML = '';
+    conv.messages.forEach(msg => {
+      const rawParts = msg.split(': ');
+      const sender = rawParts.length > 1 ? rawParts.shift() : '';
+      const isSelf = (sender === username);
+      const row = document.createElement('div');
+      row.className = 'message-row ' + (isSelf ? 'sent' : 'received');
+      
+      if (!isSelf) {
+        row.appendChild(makeAvatar(sender));
+      }
 
-  /* connection status indicator */
+      const bubbleWrap = document.createElement('div');
+      bubbleWrap.className = 'd-flex flex-column';
+      const bubble = document.createElement('div');
+      bubble.className = 'message message-bubble ' + (isSelf ? 'sent' : 'received');
+      
+      const body = rawParts.join(': ');
+      const parts = body.split('\n');
+      parts.forEach((p, idx) => {
+        const span = document.createElement('span');
+        span.textContent = p;
+        span.style.whiteSpace = 'pre-wrap';
+        span.style.display = 'inline-block';
+        bubble.appendChild(span);
+        if (idx < parts.length - 1) bubble.appendChild(document.createElement('br'));
+      });
+
+      const meta = document.createElement('div');
+      meta.className = 'message-meta';
+      const time = document.createElement('small');
+      time.textContent = (conv.messages.indexOf(msg) === conv.messages.length - 1) 
+        ? new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+        : '...';
+      meta.appendChild(time);
+      
+      bubbleWrap.appendChild(bubble);
+      bubbleWrap.appendChild(meta);
+      row.appendChild(bubbleWrap);
+      
+      const actions = document.createElement('div');
+      actions.className = 'message-actions';
+      actions.innerHTML = '<button title="React">👍</button><button title="More">⋯</button>';
+      row.appendChild(actions);
+      
+      const container = document.getElementById('messages');
+      container.appendChild(row);
+    });
+    
+    document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+    updateConversationList();
+  }
+
+  function updateConversationList() {
+    const list = document.getElementById('conversationList');
+    list.innerHTML = '';
+    
+    Object.entries(chatState.conversations).forEach(([topic, conv]) => {
+      const item = document.createElement('div');
+      item.className = 'conversation-item' + (chatState.currentTopic === topic ? ' active' : '');
+      item.innerHTML = `
+        <div class="conv-avatar" style="background: ${getAvatarColor(conv.partner)}">${conv.partner[0].toUpperCase()}</div>
+        <div class="conv-info">
+          <div class="conv-name">${conv.partner}</div>
+          <div class="conv-preview">${conv.lastMessage || 'No messages yet'}</div>
+        </div>
+      `;
+      item.addEventListener('click', () => switchConversation(topic));
+      list.appendChild(item);
+    });
+  }
+
+  // Initialize first conversation
+  chatState.conversations[initialTopic] = {
+    partner: initialPartner,
+    messages: [],
+    lastMessage: '',
+    timestamp: new Date()
+  };
+
   socket.on('connect', () => {
+    console.log('socket connected');
+    socket.emit('join', { topic: initialTopic });
+    chatState.activeRooms.add(initialTopic);
     document.querySelector('.connection-status').classList.remove('offline');
     document.querySelector('.connection-status').classList.add('online');
   });
+
   socket.on('disconnect', () => {
+    console.warn('socket disconnected');
     document.querySelector('.connection-status').classList.remove('online');
     document.querySelector('.connection-status').classList.add('offline');
+  });
+
+  socket.on('message', function(data) {
+    const msg = data && data.text ? data.text : (data || '');
+    const sender = msg.split(': ')[0];
+    
+    // Find which topic this message belongs to
+    for (let topic of chatState.activeRooms) {
+      if (msg) appendMessage(topic, msg);
+      break; // For now, route to first active room (you can add topic info to message)
+    }
   });
 
   const inputEl = document.getElementById('messageInput');
@@ -140,12 +278,20 @@
     const textVal = inputEl.value.trim();
     if (!textVal) return;
     const text = username + ': ' + textVal;
-    console.log('sending', text);
-    socket.emit('message', { topic, text });
+    socket.emit('message', { topic: chatState.currentTopic, text });
+    
+    // Add to local state immediately
+    if (chatState.conversations[chatState.currentTopic]) {
+      chatState.conversations[chatState.currentTopic].messages.push(text);
+      chatState.conversations[chatState.currentTopic].lastMessage = textVal.substring(0, 50);
+      chatState.conversations[chatState.currentTopic].timestamp = new Date();
+      appendMessage(chatState.currentTopic, text);
+      updateConversationList();
+    }
+    
     inputEl.value = '';
   });
 
-  // Enter to send, Shift+Enter for newline
   inputEl.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -153,13 +299,74 @@
     }
   });
 
-  // autofocus input
   inputEl.focus();
 
-  // Auto-resize textarea as user types
   inputEl.addEventListener('input', function() {
     this.style.height = 'auto';
     this.style.height = Math.min(this.scrollHeight, 120) + 'px';
   });
+
+  // Close chat button
+  document.getElementById('closeChatBtn').addEventListener('click', () => {
+    const topics = Object.keys(chatState.conversations);
+    if (topics.length > 1) {
+      const idx = topics.indexOf(chatState.currentTopic);
+      socket.emit('leave', { topic: chatState.currentTopic });
+      chatState.activeRooms.delete(chatState.currentTopic);
+      delete chatState.conversations[chatState.currentTopic];
+      switchConversation(topics[(idx - 1 + topics.length) % topics.length]);
+    } else {
+      alert('You must have at least one conversation open');
+    }
+  });
+
+  // Add new chat
+  document.getElementById('addChatBtn').addEventListener('click', () => {
+    const modal = new bootstrap.Modal(document.getElementById('newChatModal'));
+    modal.show();
+  });
+
+  document.getElementById('startChatBtn').addEventListener('click', () => {
+    const partner = document.getElementById('newPartnerInput').value.trim();
+    if (!partner) {
+      alert('Please enter a username');
+      return;
+    }
+    if (partner === username) {
+      alert('You cannot chat with yourself');
+      return;
+    }
+    
+    const users = [username, partner].sort();
+    const newTopic = `chat_${users[0]}_${users[1]}`;
+    
+    if (chatState.conversations[newTopic]) {
+      // Already exists, just switch to it
+      switchConversation(newTopic);
+    } else {
+      // Add new conversation
+      chatState.conversations[newTopic] = {
+        partner: partner,
+        messages: [],
+        lastMessage: 'New conversation',
+        timestamp: new Date()
+      };
+      socket.emit('join', { topic: newTopic });
+      chatState.activeRooms.add(newTopic);
+      switchConversation(newTopic);
+    }
+    
+    bootstrap.Modal.getInstance(document.getElementById('newChatModal')).hide();
+    document.getElementById('newPartnerInput').value = '';
+  });
+
+  document.getElementById('newPartnerInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      document.getElementById('startChatBtn').click();
+    }
+  });
+
+  // Initial UI update
+  updateConversationList();
 </script>
 {% endblock %}

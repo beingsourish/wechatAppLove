@@ -149,6 +149,14 @@ def on_join(data):
         emit('message', {'text': text})
 
 
+@socketio.on('leave')
+def on_leave(data):
+    topic = data.get('topic')
+    print(f"[leave] user={session.get('username')} topic={topic}")
+    if topic:
+        leave_room(topic)
+
+
 @socketio.on('message')
 def handle_message(data):
     topic = data.get('topic')
